@@ -1,0 +1,528 @@
+import React, { useMemo, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { ShoppingCart, X, Trash2, ChevronLeft, Gamepad2, Crown, Zap } from "lucide-react";
+
+/**
+ * Mini App (один файл):
+ * Главный экран → (Игры на заказ / Подписки PS Plus / Мгновенное пополнение)
+ *
+ * Важно:
+ * - Это витрина/оформление заказов. Без интеграции с PSN.
+ * - Картинки ты добавишь сам (плейсхолдеры).
+ */
+
+// ---- ДАННЫЕ ----
+
+const PSPLUS_PRICING = {
+  1: { Essential: 1050, Extra: 1390, Deluxe: 1590 },
+  3: { Essential: 1800, Extra: 2690, Deluxe: 2990 },
+  12: { Essential: 3650, Extra: 5990, Deluxe: 6990 },
+};
+
+const PSPLUS_TIERS = [
+  { key: "Essential", label: "PS Plus Essential", img: "/psplus-essential.png" },
+  { key: "Extra", label: "PS Plus Extra", img: "/psplus-extra.png" },
+  { key: "Deluxe", label: "PS Plus Deluxe", img: "/psplus-deluxe.png" },
+];
+
+const TOPUP_TURKEY_TL = [
+  { id: "wallet-tr-250", tl: 250, price: 650 },
+  { id: "wallet-tr-500", tl: 500, price: 1300 },
+  { id: "wallet-tr-750", tl: 750, price: 1900 },
+  { id: "wallet-tr-1000", tl: 1000, price: 2500 },
+  { id: "wallet-tr-1500", tl: 1500, price: 3700 },
+  { id: "wallet-tr-2000", tl: 2000, price: 4900 },
+  { id: "wallet-tr-3000", tl: 3000, price: 7300 },
+  { id: "wallet-tr-3500", tl: 3500, price: 8700 },
+  { id: "wallet-tr-4000", tl: 4000, price: 9650 },
+  { id: "wallet-tr-5000", tl: 5000, price: 11900 },
+];
+
+// ---- УТИЛИТЫ ----
+
+function formatRub(v) {
+  return new Intl.NumberFormat("ru-RU").format(v) + " ₽";
+}
+
+function monthsLabel(m) {
+  if (m === 1) return "1 месяц";
+  if (m === 3) return "3 месяца";
+  return "12 месяцев";
+}
+
+// ---- ТИПЫ ПУТЕЙ ----
+
+const SCREENS = {
+  home: "home",
+  psplus: "psplus",
+  games: "games",
+  topup: "topup",
+};
+
+// ---- ГЛАВНЫЙ КОМПОНЕНТ ----
+
+export default function MiniApp() {
+  const [screen, setScreen] = useState(SCREENS.home);
+
+  // общая корзина на всё приложение
+  const [cart, setCart] = useState([]);
+  const [cartOpen, setCartOpen] = useState(false);
+
+  const cartTotal = useMemo(() => cart.reduce((s, it) => s + it.price, 0), [cart]);
+  const cartCount = useMemo(() => cart.length, [cart]);
+
+  function removeFromCart(id) {
+    setCart((c) => c.filter((x) => x.id !== id));
+  }
+
+  function clearCart() {
+    setCart([]);
+  }
+
+  // добавление универсального товара
+  function addCartItem(item) {
+    setCart((c) => [...c, { ...item, id: item.id + "-" + Date.now() }]);
+    setCartOpen(true);
+  }
+
+  const title =
+    screen === SCREENS.home
+      ? "PlayStation Shop"
+      : screen === SCREENS.psplus
+      ? "Подписки PS Plus"
+      : screen === SCREENS.games
+      ? "Игры на заказ"
+      : "Мгновенное пополнение";
+
+  return (
+    <div className="min-h-screen w-full bg-[#0f1823] text-white">
+      <div className="mx-auto max-w-[860px] px-4 sm:px-5 py-4 sm:py-6">
+        {/* Верхняя панель */}
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
+          <div className="flex items-center gap-3">
+            {screen !== SCREENS.home && (
+              <button
+                type="button"
+                onClick={() => setScreen(SCREENS.home)}
+                className="rounded-2xl border border-white/15 bg-white/5 p-3 hover:bg-white/10 transition"
+                aria-label="Назад"
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+            )}
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight">{title}</h1>
+          </div>
+
+          {/* Мини-корзина */}
+          <button
+            type="button"
+            onClick={() => setCartOpen((v) => !v)}
+            className="shrink-0 rounded-2xl border border-white/15 bg-white/5 px-4 py-3 hover:bg-white/10 transition"
+          >
+            <div className="flex items-center gap-2">
+              <ShoppingCart className="h-5 w-5" />
+              <div className="text-left">
+                <div className="text-sm font-semibold">Корзина: {cartCount}</div>
+                <div className="text-xs text-white/70">{formatRub(cartTotal)}</div>
+              </div>
+            </div>
+          </button>
+        </div>
+
+        {/* Выпадающая корзина */}
+        <AnimatePresence>
+          {cartOpen && (
+            <motion.div
+              initial={{ opacity: 0, y: -8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={{ duration: 0.18 }}
+              className="mt-4 rounded-3xl border border-white/15 bg-white/5 p-4"
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <div className="text-lg font-bold">Корзина</div>
+                  <div className="text-sm text-white/70">
+                    {cartCount ? `Итого: ${formatRub(cartTotal)}` : "Пока пусто"}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={clearCart}
+                    disabled={!cartCount}
+                    className="rounded-xl bg-white/10 px-3 py-2 text-sm font-semibold hover:bg-white/15 disabled:opacity-40"
+                  >
+                    Очистить
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setCartOpen(false)}
+                    className="rounded-xl bg-white/10 p-2 hover:bg-white/15"
+                    aria-label="Закрыть"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-2">
+                {cart.map((it) => (
+                  <div
+                    key={it.id}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-white/10 px-4 py-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-semibold truncate">{it.title}</div>
+                      {it.subtitle && <div className="text-xs text-white/70">{it.subtitle}</div>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <div className="text-sm font-bold">{formatRub(it.price)}</div>
+                      <button
+                        type="button"
+                        onClick={() => removeFromCart(it.id)}
+                        className="rounded-xl bg-white/10 p-2 hover:bg-white/15"
+                        aria-label="Удалить"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+
+                {!cartCount && (
+                  <div className="text-sm text-white/60">Добавляй позиции из разделов — они появятся здесь.</div>
+                )}
+              </div>
+
+              {cartCount > 0 && (
+                <div className="mt-4 flex items-center justify-end">
+                  <button
+                    type="button"
+                    className="rounded-2xl bg-blue-600 px-5 py-3 font-semibold hover:bg-blue-700"
+                  >
+                    Перейти к оплате
+                  </button>
+                </div>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Контент */}
+        <div className="mt-6">
+          {screen === SCREENS.home && (
+            <HomeScreen
+              onGo={(to) => setScreen(to)}
+            />
+          )}
+
+          {screen === SCREENS.psplus && (
+            <PsPlusScreen
+              onAdd={addCartItem}
+            />
+          )}
+
+          {screen === SCREENS.games && (
+            <GamesOnOrderScreen
+              onAdd={addCartItem}
+            />
+          )}
+
+          {screen === SCREENS.topup && (
+            <InstantTopUpScreen
+              onAdd={addCartItem}
+            />
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- ЭКРАН 1: ГЛАВНОЕ МЕНЮ ----
+
+function HomeScreen({ onGo }) {
+  const cards = [
+    {
+      key: SCREENS.games,
+      title: "Игры на заказ",
+      desc: "Пишешь игру — мы подбираем вариант и цену.",
+      icon: Gamepad2,
+    },
+    {
+      key: SCREENS.psplus,
+      title: "Подписки PS Plus",
+      desc: "Essential / Extra / Deluxe + периоды.",
+      icon: Crown,
+    },
+    {
+      key: SCREENS.topup,
+      title: "Мгновенное пополнение аккаунта",
+      desc: "Пополнение и коды (например TR / TL).",
+      icon: Zap,
+    },
+  ];
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+      {cards.map((c, idx) => {
+        const Icon = c.icon;
+        return (
+          <motion.button
+            key={c.key}
+            type="button"
+            onClick={() => onGo(c.key)}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.18, delay: idx * 0.03 }}
+            className="text-left rounded-3xl border border-white/15 bg-white/5 p-5 hover:bg-white/10 transition"
+          >
+            <div className="flex items-center justify-between">
+              <div className="text-xl font-extrabold">{c.title}</div>
+              <Icon className="h-6 w-6 text-white/80" />
+            </div>
+            <div className="mt-2 text-sm text-white/70">{c.desc}</div>
+            <div className="mt-4 inline-flex rounded-2xl bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-700 transition">
+              Открыть
+            </div>
+          </motion.button>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---- ЭКРАН 2: PS PLUS ----
+
+function PsPlusScreen({ onAdd }) {
+  const [imgFailed, setImgFailed] = useState({});
+  const [tier, setTier] = useState("Essential");
+  const current = useMemo(() => PSPLUS_TIERS.find((t) => t.key === tier) || PSPLUS_TIERS[0], [tier]);
+
+  function addPsPlus(months) {
+    const price = PSPLUS_PRICING[months][tier];
+    onAdd({
+      id: `psplus-${tier}-${months}`,
+      title: `PlayStation Plus ${tier}`,
+      subtitle: monthsLabel(months),
+      price,
+    });
+  }
+
+  function addSharing(platform) {
+    const price = platform === "PS4" ? 2700 : 3800;
+    onAdd({
+      id: `sharing-deluxe-12-${platform}`,
+      title: `Шеринг: PS Plus Deluxe (12 месяцев)` ,
+      subtitle: platform,
+      price,
+    });
+  }
+
+  return (
+    <div>
+      {/* Переключатель типа подписки */}
+      <div className="inline-flex w-full overflow-hidden rounded-2xl border border-white/15 bg-white/5 p-1">
+        {PSPLUS_TIERS.map((t) => {
+          const active = tier === t.key;
+          return (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTier(t.key)}
+              className={
+                "relative flex-1 rounded-xl px-4 py-3 text-base md:text-lg font-semibold transition " +
+                (active
+                  ? "bg-gradient-to-r from-[#6b5bd6] to-[#3b82f6] text-white shadow"
+                  : "text-white/85 hover:text-white")
+              }
+            >
+              {t.key}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Карточка */}
+      <div className="mt-6 rounded-3xl border border-white/15 bg-white/5 p-5">
+        <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-6">
+          <div className="h-[140px] sm:h-[120px] w-full sm:w-[220px] shrink-0 overflow-hidden rounded-3xl bg-white/10">
+            {!imgFailed[current.key] ? (
+              <img
+                src={current.img}
+                alt={current.label}
+                className="h-full w-full object-contain"
+                onError={() => setImgFailed((s) => ({ ...s, [current.key]: true }))}
+              />
+            ) : (
+              <div className="h-full w-full grid place-items-center text-white/50 text-sm">нет картинки</div>
+            )}
+          </div>
+
+          <div className="flex-1">
+            <div className="text-xl md:text-2xl font-extrabold">{current.label}</div>
+            <div className="mt-1 text-sm text-white/70">Выбери период — добавим в корзину</div>
+
+            <div className="mt-4 space-y-3">
+              {[1, 3, 12].map((m) => (
+                <div
+                  key={m}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => addPsPlus(m)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") addPsPlus(m);
+                  }}
+                  className="flex items-center justify-between rounded-2xl bg-white/10 px-3 sm:px-4 py-3 hover:bg-white/15 transition cursor-pointer"
+                >
+                  <div className="text-base font-medium">{monthsLabel(m)}</div>
+                  <div className="text-xl font-bold">{formatRub(PSPLUS_PRICING[m][tier])}</div>
+                </div>
+              ))}
+            </div>
+
+            {tier === "Deluxe" && (
+              <div className="mt-6">
+                <div className="text-sm font-semibold text-white/90">Шеринг подписки (12 месяцев)</div>
+                <div className="mt-3 space-y-3">
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => addSharing("PS4")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") addSharing("PS4");
+                    }}
+                    className="flex items-center justify-between rounded-2xl bg-white/10 px-3 sm:px-4 py-3 hover:bg-white/15 transition cursor-pointer"
+                  >
+                    <div className="text-base font-medium">PS4 — DELUXE • 12 месяцев</div>
+                    <div className="text-xl font-bold">{formatRub(2700)}</div>
+                  </div>
+
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => addSharing("PS5")}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") addSharing("PS5");
+                    }}
+                    className="flex items-center justify-between rounded-2xl bg-white/10 px-3 sm:px-4 py-3 hover:bg-white/15 transition cursor-pointer"
+                  >
+                    <div className="text-base font-medium">PS5 — DELUXE • 12 месяцев</div>
+                    <div className="text-xl font-bold">{formatRub(3800)}</div>
+                  </div>
+                </div>
+                <div className="mt-2 text-xs text-white/60">
+                  Примечание: условия шеринга/доступ зависят от вашего сервиса.
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- ЭКРАН 3: ИГРЫ НА ЗАКАЗ ----
+
+function GamesOnOrderScreen({ onAdd }) {
+  const [game, setGame] = useState("");
+  const [comment, setComment] = useState("");
+
+  return (
+    <div className="rounded-3xl border border-white/15 bg-white/5 p-5">
+      <div className="text-xl font-extrabold">Игры на заказ</div>
+      <div className="mt-1 text-sm text-white/70">
+        Напиши название игры и платформу (PS4/PS5) — дальше можно подключить чат/заявку.
+      </div>
+
+      <div className="mt-5 space-y-3">
+        <input
+          value={game}
+          onChange={(e) => setGame(e.target.value)}
+          placeholder="Например: Spider-Man 2 (PS5)"
+          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 outline-none placeholder:text-white/40"
+        />
+        <input
+          value={comment}
+          onChange={(e) => setComment(e.target.value)}
+          placeholder="Комментарий (регион, срочность, цифровая/диск...)"
+          className="w-full rounded-2xl border border-white/15 bg-white/10 px-4 py-3 outline-none placeholder:text-white/40"
+        />
+
+        <button
+          type="button"
+          onClick={() => {
+            // Пока просто добавим "заявку" как позицию в корзину (заглушка)
+            if (!game.trim()) return;
+            onAdd({
+              id: `game-request-${game.trim()}`,
+              title: `Заявка на игру: ${game.trim()}`,
+              subtitle: comment.trim() ? comment.trim() : "Игры на заказ",
+              price: 0,
+            });
+            setGame("");
+            setComment("");
+          }}
+          className="w-full rounded-2xl bg-blue-600 px-5 py-3 font-semibold hover:bg-blue-700"
+        >
+          Отправить заявку (в корзину)
+        </button>
+
+        <div className="text-xs text-white/60">
+          Сейчас это демо: цена = 0. Потом подключим бэкенд/менеджера/чат.
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---- ЭКРАН 4: МГНОВЕННОЕ ПОПОЛНЕНИЕ ----
+
+function InstantTopUpScreen({ onAdd }) {
+  return (
+    <div className="rounded-3xl border border-white/15 bg-white/5 p-5">
+      <div className="text-xl font-extrabold">Мгновенное пополнение аккаунта</div>
+      <div className="mt-1 text-sm text-white/70">
+        Пример: коды пополнения Turkey (TL). Нажми на номинал — добавим в корзину.
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {TOPUP_TURKEY_TL.map((x) => (
+          <div
+            key={x.id}
+            role="button"
+            tabIndex={0}
+            onClick={() =>
+              onAdd({
+                id: x.id,
+                title: `PlayStation Store TR — ${x.tl} TL`,
+                subtitle: "Код пополнения (TR/TL)",
+                price: x.price,
+              })
+            }
+            onKeyDown={(e) => {
+              if (e.key === "Enter" || e.key === " ") {
+                onAdd({
+                  id: x.id,
+                  title: `PlayStation Store TR — ${x.tl} TL`,
+                  subtitle: "Код пополнения (TR/TL)",
+                  price: x.price,
+                });
+              }
+            }}
+            className="flex items-center justify-between rounded-2xl bg-white/10 px-3 sm:px-4 py-3 hover:bg-white/15 transition cursor-pointer"
+          >
+            <div className="text-base font-medium">{x.tl} TL</div>
+            <div className="text-xl font-bold">{formatRub(x.price)}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-3 text-xs text-white/60">
+        Примечание: код должен соответствовать региону/валюте аккаунта.
+      </div>
+    </div>
+  );
+}
